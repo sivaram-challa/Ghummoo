@@ -12,8 +12,14 @@ async function resolveUser(req) {
   const token = readToken(req);
   if (!token) return null;
   try {
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    return await User.findById(decoded.id).lean();
+    // Pin the algorithm so a token cannot choose one (none/HS variants) by its header.
+    const decoded = jwt.verify(token, process.env.JWT_SECRET, { algorithms: ['HS256'] });
+    const user = await User.findById(decoded.id).lean();
+    if (!user) return null;
+    // Tokens issued before tokenVersion existed have no `v` and count as version 0, so a deploy
+    // does not sign anyone out. Bumping the user's version rejects every older token.
+    if ((decoded.v ?? 0) !== (user.tokenVersion ?? 0)) return null;
+    return user;
   } catch {
     return null;
   }

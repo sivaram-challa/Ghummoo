@@ -14,6 +14,9 @@ const userSchema = new mongoose.Schema(
     role: { type: String, enum: ['traveler', 'operator', 'admin'], default: 'traveler' },
     phone: { type: String, default: null, trim: true, maxlength: [PHONE_MAX_LENGTH, 'Phone number is too long'] },
     isDemo: { type: Boolean, default: false },
+    // Bumped to end every existing session (logout everywhere, password reset). Tokens carry
+    // the version they were signed with; a mismatch is rejected in resolveUser.
+    tokenVersion: { type: Number, default: 0 },
     // Trips a traveller saved for later (V0.1). Only published listings are ever shown back.
     savedTrips: { type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'TripPackage' }], default: [], select: false },
   },

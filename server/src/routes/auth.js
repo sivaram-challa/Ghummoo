@@ -7,6 +7,7 @@ const { asyncHandler } = require('../middleware/errorHandler');
 const { badRequest } = require('../utils/http');
 const { isEmail, isPhone } = require('../utils/text');
 const { rateLimit } = require('../middleware/rateLimit');
+const { bumpTokenVersion } = require('../services/sessions');
 
 // Brute-force protection: failed sign-ins per account and IP, and new accounts per IP.
 const loginLimiter = rateLimit({ windowMs: 15 * 60000, max: Number(process.env.LOGIN_FAILURES_PER_15_MIN) || 10, name: 'login', onlyFailures: true,
@@ -40,7 +41,11 @@ function cleanPhone(value) {
   return phone;
 }
 
-const sign = (id) => jwt.sign({ id }, process.env.JWT_SECRET, { expiresIn: process.env.JWT_EXPIRES_IN || '7d' });
+const sign = (user) => jwt.sign(
+  { id: user._id, v: user.tokenVersion ?? 0 },
+  process.env.JWT_SECRET,
+  { algorithm: 'HS256', expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
+);
 
 async function profile(user) {
   const out = { _id: user._id, name: user.name, email: user.email, role: user.role, phone: user.phone, isDemo: user.isDemo };
@@ -60,7 +65,7 @@ router.post('/register', registerLimiter, asyncHandler(async (req, res) => {
   const cleanedPhone = cleanPhone(phone);
   if (await User.exists({ email: String(email).toLowerCase().trim() })) throw badRequest('An account with this email already exists');
   const user = await User.create({ name, email, passwordHash: String(password), role, phone: cleanedPhone });
-  res.cookie('token', sign(user._id), cookieOpts(req));
+  res.cookie('token', sign(user), cookieOpts(req));
   res.status(201).json({ success: true, data: await profile(user) });
 }));
 
@@ -71,7 +76,7 @@ router.post('/login', loginLimiter, asyncHandler(async (req, res) => {
   if (!user || !(await user.comparePassword(String(password)))) {
     return res.status(401).json({ success: false, message: 'Incorrect email or password' });
   }
-  res.cookie('token', sign(user._id), cookieOpts(req));
+  res.cookie('token', sign(user), cookieOpts(req));
   return res.json({ success: true, data: await profile(user) });
 }));
 
@@ -79,6 +84,13 @@ router.post('/logout', (req, res) => {
   res.clearCookie('token', { ...cookieOpts(req), maxAge: undefined });
   res.json({ success: true, data: null });
 });
+
+// Ends every session for the signed-in account, including this one and any other device.
+router.post('/logout-all', verifyToken, asyncHandler(async (req, res) => {
+  await bumpTokenVersion(req.user._id);
+  res.clearCookie('token', { ...cookieOpts(req), maxAge: undefined });
+  res.json({ success: true, data: null });
+}));
 
 // Returns null (not 401) for anonymous visitors so the SPA can check the session quietly.
 router.get('/me', optionalAuth, asyncHandler(async (req, res) => {

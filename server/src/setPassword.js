@@ -4,12 +4,12 @@
 //   read -rs MONGODB_URI && export MONGODB_URI
 //   npm run set-password --prefix server -- admin@ghumo.demo
 //   unset NEW_PASSWORD MONGODB_URI
-// The password is hashed by the User model exactly like a normal sign-up. Existing sessions stay
-// valid until they expire (JWT_EXPIRES_IN, default 7 days); rotate JWT_SECRET on the host to end
-// them immediately.
+// The password is hashed by the User model exactly like a normal sign-up. Every existing session
+// for the account is ended at the same time, so a leaked session cannot outlive the change.
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env'), quiet: true });
 const { connectDB, disconnectDB } = require('./config/db');
 const { User } = require('./models');
+const { bumpTokenVersion } = require('./services/sessions');
 
 // Shows which database will be changed without printing credentials.
 const target = (uri) => (uri ? String(uri).replace(/\/\/[^@/]+@/, '//***@') : 'the embedded local database (MONGODB_URI is not set)');
@@ -25,7 +25,8 @@ const target = (uri) => (uri ? String(uri).replace(/\/\/[^@/]+@/, '//***@') : 't
   if (!user) throw new Error(`No account with the email ${email} in this database. Nothing was changed.`);
   user.passwordHash = password;
   await user.save();
-  console.log(`Password updated for ${email}. Sessions already signed in stay valid until they expire; rotate JWT_SECRET on the host to sign everyone out now.`);
+  await bumpTokenVersion(user._id);
+  console.log(`Password updated for ${email}. Every existing session has been ended; sign in again with the new password.`);
   await disconnectDB();
   process.exit(0);
 })().catch(async (e) => {
