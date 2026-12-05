@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
-import { Mail, Lock, User, Phone, Compass, Briefcase } from 'lucide-react';
+import { Mail, Lock, User, Phone, Compass, Briefcase, Clock } from 'lucide-react';
 import { useAuth, homeFor } from '../lib/auth';
 import { Button, Input, Notice, SafeImage, cx } from '../components/ui';
 import Logo from '../components/Logo';
@@ -13,7 +13,8 @@ export default function AuthPage({ mode }) {
   const isLogin = mode === 'login';
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const { user, login, register } = useAuth();
+  const location = useLocation();
+  const { user, login, register, signedOutEverywhere: authSignedOut, clearSignedOutEverywhere } = useAuth();
   const [role, setRole] = useState(params.get('role') === 'operator' ? 'operator' : 'traveler');
   const [form, setForm] = useState({ name: '', email: '', password: '', phone: '' });
   const [errors, setErrors] = useState({});
@@ -21,6 +22,12 @@ export default function AuthPage({ mode }) {
   const [serverError, setServerError] = useState('');
   const nextUrl = params.get('next');
   const safeNext = nextUrl && nextUrl.startsWith('/') && !nextUrl.startsWith('//') ? nextUrl : null;
+  const signedOutEverywhere = params.get('signedOut') === '1' || Boolean(location.state?.signedOutEverywhere) || authSignedOut;
+
+  // The explanation is one-time: forget it after it has been shown.
+  useEffect(() => {
+    if (signedOutEverywhere) clearSignedOutEverywhere();
+  }, [signedOutEverywhere, clearSignedOutEverywhere]);
 
   if (user) return <Navigate to={safeNext || homeFor(user)} replace />;
 
@@ -48,6 +55,12 @@ export default function AuthPage({ mode }) {
     <div className="mx-auto grid min-h-[calc(100vh-72px)] max-w-7xl lg:grid-cols-2">
       <div className="flex items-center px-4 py-10 sm:px-6 lg:px-12">
         <div className="mx-auto w-full max-w-md">
+          {signedOutEverywhere && (
+            <Notice tone="info" className="mb-5">
+              <span className="flex gap-2"><Clock className="mt-0.5 size-[18px] shrink-0" aria-hidden />
+                <span>You’ve been signed out on every device. Log in again whenever you’re ready.</span></span>
+            </Notice>
+          )}
           <h1 className="text-3xl font-extrabold sm:text-4xl">{isLogin ? 'Welcome back' : 'Create your account'}</h1>
           <p className="mt-2 text-[15px] text-subtle">{isLogin ? 'Log in to manage your trips or your business.' : 'Book group trips, or list your own as an organiser.'}</p>
 

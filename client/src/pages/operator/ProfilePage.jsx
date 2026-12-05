@@ -7,6 +7,7 @@ import { date } from '../../lib/format';
 import { Button, Input, Textarea, Select, Field, Card, Notice, PageHeader, StatusBadge, SafeImage } from '../../components/ui';
 import Onboarding, { ORGANISER_TYPES } from './Onboarding';
 import { isPhone } from '../../lib/validation';
+import SignOutAllCard from '../../components/SignOutAllCard';
 
 const EMPTY = { businessName: '', organiserType: '', description: '', contactEmail: '', contactPhone: '', location: '', instagram: '', website: '', logoUrl: '', foundedYear: '' };
 
@@ -195,7 +196,13 @@ function EditProfile({ operator, verification, reloadOperator }) {
 
 export default function ProfilePage() {
   const { operator, verification, reloadOperator } = useOutletContext();
-  if (!operator) return <Onboarding onCreated={reloadOperator} />;
-  return <EditProfile key={operator.updatedAt} operator={operator} verification={verification} reloadOperator={reloadOperator} />;
+  return (
+    <div className="space-y-6">
+      {operator
+        ? <EditProfile key={operator.updatedAt} operator={operator} verification={verification} reloadOperator={reloadOperator} />
+        : <Onboarding onCreated={reloadOperator} />}
+      <SignOutAllCard />
+    </div>
+  );
 }
 

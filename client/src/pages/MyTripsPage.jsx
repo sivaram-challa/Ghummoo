@@ -12,6 +12,7 @@ import { getMyGroups } from '../lib/groups';
 import { TripCard } from '../design/Cards';
 import { GridSkeleton } from '../design/Feedback';
 import { optionalPhoneError, PHONE_MAX_LENGTH } from '../lib/validation';
+import SignOutAllCard from '../components/SignOutAllCard';
 
 function Profile() {
   const { user, refresh } = useAuth();
@@ -112,7 +113,7 @@ export default function MyTripsPage() {
           </div>
           )}
         </div>
-        <aside><Profile /></aside>
+        <aside className="space-y-6"><Profile /><SignOutAllCard /></aside>
       </div>
     </div>
   );
