@@ -30,7 +30,7 @@
 
 - **Account enumeration:** registering with an email that is already taken returns "That email is already in use". This is common practice but does reveal which emails have accounts.
 - **Sign-in protection** is a per-IP, per-email limit on failed attempts (10 per 15 minutes) and 20 registrations per IP per 15 minutes. There is no CAPTCHA, account lockout notice by email, or second factor.
-- **JWT sessions** cannot be revoked server-side before they expire; logout clears the cookie.
+- **JWT sessions** last up to `JWT_EXPIRES_IN` (7 days by default) and cannot be revoked one at a time. Logging out clears that browser's cookie; "Sign out of all devices" and `npm run set-password` bump the account's `tokenVersion`, which rejects every existing token immediately. There is no list of active devices and no idle timeout.
 - **The trip-group contact filter** blocks obvious phone numbers, UPI IDs, card numbers and emails in messages. It is a nudge, not a guarantee: determined users can spell details out.
 - **Without `JWT_SECRET`** the server starts with a random secret and logs a warning; every restart signs everyone out. Production must set it.
 - **No CSRF token:** state changes rely on the `SameSite=Lax` session cookie and JSON-only bodies. `SameSite=None` is used only when the request is cross-site and over HTTPS, and CORS accepts only origins listed in `CLIENT_URL`.
