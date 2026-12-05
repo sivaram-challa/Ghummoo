@@ -64,10 +64,11 @@ Operator and admin list endpoints read their filters (`status`, `q`, `departure`
 
 ## Authentication and roles
 
-- **Token:** a JWT signed with `JWT_SECRET`, payload `{ id }`, expiry `JWT_EXPIRES_IN` (default `7d`).
+- **Token:** a JWT signed with `JWT_SECRET` (algorithm `HS256` only), payload `{ id, v }`, expiry `JWT_EXPIRES_IN` (default `7d`). `v` is the user’s `tokenVersion` at issue time.
 - **Cookie:** `POST /api/auth/register` and `POST /api/auth/login` set an httpOnly cookie named `token` (max age 7 days). `secure` follows the actual connection (`trust proxy` is on). `SameSite` is `none` when the request is cross-site over HTTPS, otherwise `lax`.
 - **Bearer header:** `Authorization: Bearer <jwt>` is also accepted. The cookie wins if both are present.
 - **User lookup:** the token is verified and the user is re-read from the database on every request. An invalid, expired or orphaned token behaves as "no token".
+- **Revocation:** a token whose `v` differs from the user’s current `tokenVersion` behaves as a signed-out request. `POST /api/auth/logout-all` and `npm run set-password` bump the version, ending every existing session (up to 7 days early). A token without `v` counts as version 0.
 
 ### Roles
 
@@ -117,6 +118,7 @@ There is no payment gateway. Bookings are requests that an organiser confirms or
 | 2 | POST | `/api/auth/register` | Anonymous |
 | 3 | POST | `/api/auth/login` | Anonymous |
 | 4 | POST | `/api/auth/logout` | Anonymous |
+| 5 | POST | `/api/auth/logout-all` | Signed in |
 | 5 | GET | `/api/auth/me` | Optional auth |
 | 6 | PUT | `/api/auth/me` | Signed in |
 | 7 | GET | `/api/trips` | Anonymous |
@@ -245,7 +247,11 @@ Body: `email`, `password` (both required).
 
 ### `POST /api/auth/logout`
 
-Anonymous. Clears the `token` cookie. **200** `data: null`.
+Anonymous. Clears the `token` cookie for this browser only. **200** `data: null`.
+
+### `POST /api/auth/logout-all`
+
+Signed in. Moves the account’s `tokenVersion` forward, so every token issued before now (this browser and all others) is rejected, then clears the `token` cookie. **200** `data: null`. **401** when not signed in or the token is already revoked.
 
 ### `GET /api/auth/me`
 
